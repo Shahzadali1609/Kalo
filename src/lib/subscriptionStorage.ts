@@ -59,7 +59,8 @@ export const resetFreeMealsUsed = async (): Promise<void> => {
  * Automatically checks for trial/subscription expiration.
  */
 export const getSubscriptionData = async (
-  userEmail?: string | null
+  userEmail?: string | null,
+  skipRemote: boolean = false
 ): Promise<SubscriptionData> => {
   let localData: SubscriptionData | null = null;
   const key = userEmail ? `${SUBSCRIPTION_INFO_KEY}_${userEmail}` : SUBSCRIPTION_INFO_KEY;
@@ -73,8 +74,8 @@ export const getSubscriptionData = async (
     console.error('Error reading local subscription data:', error);
   }
 
-  // Fetch from Supabase if user email is present
-  if (userEmail) {
+  // Fetch from Supabase if user email is present and remote sync requested
+  if (userEmail && !skipRemote) {
     try {
       const { data, error } = await supabase
         .from('subscriptions')
@@ -128,13 +129,17 @@ export const getSubscriptionData = async (
 
       // Sync auto-expiration to Supabase database
       if (userEmail) {
-        supabase
-          .from('subscriptions')
-          .update({ plan_type: 'none', updated_at: new Date().toISOString() })
-          .eq('email', userEmail)
-          .then(({ error }) => {
+        (async () => {
+          try {
+            const { error } = await supabase
+              .from('subscriptions')
+              .update({ plan_type: 'none', updated_at: new Date().toISOString() })
+              .eq('email', userEmail);
             if (error) console.warn('Supabase expire update warning:', error.message);
-          });
+          } catch (err: any) {
+            console.warn('Supabase expire update error:', err?.message || err);
+          }
+        })();
       }
     }
   }

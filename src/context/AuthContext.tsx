@@ -23,11 +23,18 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 
   useEffect(() => {
     // 1. Get initial session
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      setSession(session);
-      setUser(session?.user ?? null);
-      setLoading(false);
-    });
+    supabase.auth.getSession()
+      .then(({ data: { session } }) => {
+        setSession(session);
+        setUser(session?.user ?? null);
+        setLoading(false);
+      })
+      .catch((err) => {
+        console.warn("Supabase initial session check failed:", err?.message || err);
+        setSession(null);
+        setUser(null);
+        setLoading(false);
+      });
 
     // 2. Listen for auth changes
     const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {

@@ -24,9 +24,9 @@ export const SubscriptionProvider = ({ children }: { children: React.ReactNode }
   const [subscription, setSubscription] = useState<SubscriptionData | null>(null);
   const [showModal, setShowModal] = useState<boolean>(false);
 
-  const checkSubscription = useCallback(async () => {
+  const checkSubscription = useCallback(async (skipRemote: boolean = false) => {
     try {
-      const data = await getSubscriptionData(user?.email);
+      const data = await getSubscriptionData(user?.email, skipRemote);
       setSubscription(data);
 
       // Check if trial has expired and user has not been notified yet
@@ -44,12 +44,13 @@ export const SubscriptionProvider = ({ children }: { children: React.ReactNode }
   }, [user?.email]);
 
   useEffect(() => {
-    checkSubscription();
+    // Initial check (attempts remote sync if available)
+    checkSubscription(false);
 
-    // Check periodically (every 5 seconds) to catch trial expiration in real-time
+    // Periodic check every 10 seconds only checks local expiration (skipRemote = true)
     const interval = setInterval(() => {
-      checkSubscription();
-    }, 5000);
+      checkSubscription(true);
+    }, 10000);
 
     return () => clearInterval(interval);
   }, [checkSubscription]);
@@ -57,13 +58,13 @@ export const SubscriptionProvider = ({ children }: { children: React.ReactNode }
   const handleCloseModal = async () => {
     setShowModal(false);
     await markTrialExpiredNotified(user?.email);
-    await checkSubscription();
+    await checkSubscription(true);
   };
 
   const handleViewPlans = async () => {
     setShowModal(false);
     await markTrialExpiredNotified(user?.email);
-    await checkSubscription();
+    await checkSubscription(true);
     router.push('/subscriptions/subscriptions');
   };
 
